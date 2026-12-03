@@ -1,7 +1,0 @@
-project_id = "nestivity"
-
-[functions.clarra-chat]
-verify_jwt = true
-
-[functions.clarra-reminders]
-verify_jwt = false
