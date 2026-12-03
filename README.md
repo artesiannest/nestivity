@@ -4,7 +4,7 @@ Dashboard, timer kerja, Kanban, tugas, kalender, laporan, serta Sticky Notes khu
 
 ## 1. Supabase dan akun
 
-1. Buat proyek Supabase dan jalankan isi `supabase/migrations/20261204000100_nestivity.sql` di SQL Editor satu kali, lalu jalankan `supabase/migrations/20261204000200_preserve_finance.sql`. Jika memakai CLI, gunakan `supabase login`, `supabase link --project-ref PROJECT_REF`, lalu `supabase db push` sebagai pengganti SQL Editor.
+1. Buat proyek Supabase dan jalankan isi `supabase/migrations/20261204000100_nestivity.sql` di SQL Editor satu kali, lalu jalankan `supabase/migrations/20261204000200_preserve_finance.sql` dan `20261204000300_preserve_businesses.sql`. Jika memakai CLI, gunakan `supabase login`, `supabase link --project-ref PROJECT_REF`, lalu `supabase db push` sebagai pengganti SQL Editor.
 2. Buka **Authentication → Users → Add user** untuk membuat akun email dan kata sandi. Konfirmasi akun saat membuatnya. Untuk penggunaan pribadi, nonaktifkan pendaftaran publik di pengaturan Authentication.
 3. Isi `supabaseUrl` dan `supabasePublishableKey` di `config.js` dengan Project URL dan publishable key (atau anon key lama). Kolom kosong menjalankan mode lokal.
 
@@ -12,7 +12,7 @@ RLS memisahkan data per akun. Simpan service role key, kunci Groq, VAPID private
 
 ## 2. Chat Clarra
 
-1. Buat kunci di [Groq Console](https://console.groq.com/keys), lalu simpan sebagai `GROQ_API_KEY` di **Edge Functions → Secrets**. Opsional `GROQ_MODEL`, dengan nilai bawaan `llama-3.3-70b-versatile`.
+1. Buat kunci di [Groq Console](https://console.groq.com/keys), lalu simpan sebagai `GROQ_API_KEY` di **Edge Functions → Secrets**. Opsional `GROQ_MODEL`, dengan nilai bawaan `openai/gpt-oss-20b`.
 2. Dari root paket, setelah menghubungkan CLI dengan proyek yang sama, jalankan `supabase functions deploy clarra-chat`.
 3. Setelah situs diunggah, login dan buka **Clarra**. Coba tanya *Apa tugas saya besok?*
 
@@ -39,7 +39,7 @@ Ringkasan dikirim sekali sehari per perangkat, mulai pukul 08.00 hingga sebelum 
 
 ## 4. GitHub Pages
 
-Unggah `index.html`, `app.js`, `cloud.js`, `finance.js`, `pwa.js`, `styles.css`, `cloud.css`, `config.js`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, dan folder `assets/` ke root repository. Folder `supabase/` dan `setup/` digunakan saat menyiapkan backend.
+Unggah `index.html`, `app.js`, `cloud.js`, `finance.js`, `business.js`, `pwa.js`, `styles.css`, `cloud.css`, `config.js`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, dan folder `assets/` ke root repository. Folder `supabase/` dan `setup/` digunakan saat menyiapkan backend.
 
 Di **Settings → Pages → Deploy from a branch**, pilih `main` dan `/(root)`. Frontend berjalan tanpa proses build dengan jalur aset relatif.
 
@@ -48,6 +48,14 @@ Di **Settings → Pages → Deploy from a branch**, pilih `main` dan `/(root)`. 
 - Buka situs GitHub Pages melalui HTTPS. Di **Pengaturan → Pasang Aplikasi**, gunakan tombol **Pasang Nestivity** bila tersedia. Di Chrome/Edge Android, pilihan pemasangan juga tersedia pada menu browser. Di Safari iPhone, buka **Bagikan → Tambahkan ke Layar Utama**.
 - Setelah kunjungan online pertama selesai, PWA menyimpan tampilan dan aset agar bisa dibuka kembali saat offline. Dalam mode Supabase, login dan buka workspace secara online terlebih dahulu. Saat koneksi terputus, sesi yang masih berlaku dapat membuka salinan lokal workspace. Perubahan dikirim ke Supabase saat koneksi kembali. Login baru dan chat Clarra memerlukan internet.
 - Di HP, buka navigasi dari ikon menu atau **Lainnya**, lalu tutup dengan **×** di kanan atas sidebar, dengan mengetuk area gelap di luar sidebar, atau dengan memilih halaman.
+
+## Lini Bisnis
+
+Buka **Lini Bisnis → Tambah Lini Bisnis**. Isi nama, bidang, informasi, dan tautan utama. Dari kartu, pilih **Buka Lini Bisnis** untuk menuju laman bisnis, **Proyek Baru** untuk langsung memilih area bisnis tersebut, atau **Lihat Proyek** untuk memfilter proyek aktif. Untuk menghubungkan proyek lama, buka **Edit Proyek → Area kerja** dan pilih nama lini bisnis. Area bisnis mengikuti nama profil ketika profil diubah. Mengarsipkan bisnis menyembunyikannya dari pilihan proyek baru sementara proyek yang sudah terhubung tetap tersedia.
+
+Di chat Clarra, bubble kamu berlabel **Nestiara**. Tekan **Enter** untuk mengirim atau **Shift + Enter** untuk membuat baris baru.
+
+Untuk memperbarui instalasi dari versi Keuangan, pertahankan konfigurasi lama, jalankan migrasi `20261204000300_preserve_businesses.sql`, lalu unggah frontend.
 
 ## Keuangan
 
@@ -66,4 +74,4 @@ Pada URL situs yang sama, setelah login buka **Pengaturan → Akun & Sinkronisas
 - [Publikasi GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 - [Penjadwalan Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions)
 - [Otorisasi Edge Functions](https://supabase.com/docs/guides/functions/auth-headers)
-- [Model bawaan Groq](https://console.groq.com/docs/model/llama-3.3-70b-versatile)
+- [Model bawaan Groq](https://console.groq.com/docs/model/openai/gpt-oss-20b)

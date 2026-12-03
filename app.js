@@ -18,7 +18,7 @@ const stickyColors = {
 const nav = {
   hari: ['Hari Ini', 'home'], proyek: ['Proyek', 'folder'], tugas: ['Tugas', 'check'],
   kalender: ['Kalender', 'calendar'], fokus: ['Fokus', 'clock'], catatan: ['Catatan', 'note'],
-  keuangan: ['Keuangan', 'wallet'], laporan: ['Laporan', 'chart'], clarra: ['Clarra', 'note'], pengaturan: ['Pengaturan', 'gear']
+  bisnis: ['Lini Bisnis', 'business'], keuangan: ['Keuangan', 'wallet'], laporan: ['Laporan', 'chart'], clarra: ['Clarra', 'note'], pengaturan: ['Pengaturan', 'gear']
 };
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/>',
@@ -27,6 +27,7 @@ const paths = {
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   note: '<path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8m-8 4h5"/>',
+  business: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18m-11 0v2h4v-2"/>',
   wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h13m3 8h-5v3h5"/>',
   chart: '<path d="M3 3v18h18M8 16v-4m5 4V8m5 8V5"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3 3 2 2-1 3 3 3 3-1 2 3 3-2 3 1 2-3-1-3 2-2-2-3-3-1-2-3z"/>',
@@ -129,6 +130,7 @@ function validate(value) {
   if (value.active !== null && !session(value.active)) throw new Error('Sesi aktif tidak valid.');
   data.active = value.active;
   if (value.finance !== undefined) data.finance = window.NestFinance.validate(value.finance);
+  if (value.businesses !== undefined) data.businesses = window.NestBusiness.validate(value.businesses);
   const settings = value.settings;
   if (!settings || !string(settings.name) || !Array.isArray(settings.areas) || !settings.areas.every(string) ||
       !['light','dark'].includes(settings.theme) || !['monday','sunday'].includes(settings.week)) {
@@ -385,11 +387,11 @@ function taskResults() {
 }
 function projectResults() {
   const list = db.projects.filter(p => p.name.toLowerCase().includes(projectQuery.toLowerCase()) &&
-    (!projectArea || p.area === projectArea) && p.archived === (projectFilter === 'archive'));
+    (!projectArea || window.NestBusiness.projectAreaKey(p) === projectArea) && p.archived === (projectFilter === 'archive'));
   return list.length ? '<div class="project-grid">' + list.map(p => {
     const tasks = projectTasks(p.id);
     const completed = tasks.filter(done).length;
-    return '<article class="panel project-card"><span class="chip">' + e(p.area || 'Tanpa area') +
+    return '<article class="panel project-card"><span class="chip">' + e(window.NestBusiness.projectAreaName(p) || 'Tanpa area') +
       '</span><h2><a href="#proyek/' + e(p.id) + '">' + e(p.name) + '</a></h2><div class="small muted">' +
       e(p.deadline ? 'Tenggat ' + dayLabel(p.deadline) : 'Belum ada tenggat') + '</div><progress aria-label="Progres proyek" value="' +
       completed + '" max="' + Math.max(tasks.length, 1) + '"></progress><span class="small">' +
@@ -399,9 +401,7 @@ function projectResults() {
 function projectsPage() {
   return heading('Proyek', 'Kelompokkan pekerjaan berdasarkan area kerja.', button('Proyek Baru', 'project-new', { cls:'primary', glyph:'plus' })) +
     '<div class="toolbar"><input id="project-query" aria-label="Cari proyek" placeholder="Cari proyek…" value="' + e(projectQuery) +
-    '"><select aria-label="Area kerja" data-change="project-area">' + options([['','Semua area'], ...pairs([...new Set([
-      ...db.settings.areas, ...db.projects.map(p => p.area).filter(Boolean)
-    ])])], projectArea) + '</select><select aria-label="Status proyek" data-change="project-filter">' +
+    '"><select aria-label="Area kerja" data-change="project-area">' + options(window.NestBusiness.choices({ filtering:true }), projectArea) + '</select><select aria-label="Status proyek" data-change="project-filter">' +
     options([['active','Aktif'],['archive','Arsip']], projectFilter) + '</select></div><div id="project-results">' + projectResults() + '</div>';
 }
 function projectDetail(project) {
@@ -435,7 +435,7 @@ function projectDetail(project) {
       panel('Catatan Proyek', noteCards(notes), button('Catatan', 'note-new', { id: project.id, glyph: 'plus' })) + '</div>';
   }
   return '<a href="#proyek" class="button subtle">Semua Proyek</a>' + heading(project.name,
-    [project.area, project.deadline && 'Tenggat ' + dayLabel(project.deadline), project.archived && 'Diarsipkan'].filter(Boolean).join(' · '),
+    [window.NestBusiness.projectAreaName(project), project.deadline && 'Tenggat ' + dayLabel(project.deadline), project.archived && 'Diarsipkan'].filter(Boolean).join(' · '),
     '<div class="toolbar">' + button('Edit Proyek', 'project', { id: project.id, cls:'secondary' }) +
     (project.archived ? '' : button('Tugas Baru', 'task-new', { id: project.id, cls:'primary', glyph:'plus' })) + '</div>') + tabBar + content;
 }
@@ -525,13 +525,15 @@ function reportsPage() {
 function settingsPage() {
   return heading('Pengaturan', '') + '<div class="stack">' + panel('Profil & Tampilan',
     '<form id="settings-form" class="form-grid">' + input('name','Nama panggilan',db.settings.name,'text','required maxlength="40"') +
-    area('areas','Area kerja (satu per baris)',db.settings.areas.join('\n'),'maxlength="1000"') +
+    area('areas','Area kerja umum (satu per baris)',db.settings.areas.join('\n'),'maxlength="1000"') +
     '<div class="split">' + select('theme','Tema',options([['light','Terang'],['dark','Gelap']], db.settings.theme)) +
     select('week','Awal minggu',options([['monday','Senin'],['sunday','Minggu']], db.settings.week)) +
     '</div><div class="form-actions"><button class="button primary">Simpan Pengaturan</button></div></form>') +
     panel('Cadangan Data', '<div class="stack"><p class="muted">Unduh cadangan JSON untuk menyimpan salinan data. Pemulihan menggantikan data aktif.</p>' +
      '<div class="toolbar">' + button('Unduh Cadangan','export',{ cls:'primary' }) +
      button('Pulihkan Cadangan','import',{ cls:'secondary' }) + '</div></div>') +
+    panel('Area Kerja Bisnis', '<p class="muted">Kelola area yang berasal dari lini bisnis melalui menu Lini Bisnis.</p>',
+      '<a class="button secondary" href="#bisnis">Kelola Lini Bisnis</a>') +
     panel('Pasang Aplikasi', window.NestPWA.installView()) +
     (window.NestCloud?.settingsView() || '') + '</div>';
 }
@@ -555,7 +557,7 @@ function render() {
       heading('Proyek tidak ditemukan', '', '<a class="button" href="#proyek">Semua Proyek</a>')) : projectsPage(),
     tugas: tasksPage, kalender: calendarPage, fokus: () => heading('Fokus', 'Catat sesi kerja dan tinjau riwayatnya.') +
       '<div class="stack">' + timerPanel() + panel('Riwayat Waktu Kerja',sessionRows(db.sessions),'','','clock') + '</div>',
-    catatan: notesPage, keuangan:window.NestFinance.view, laporan: reportsPage, pengaturan: settingsPage,
+    catatan: notesPage, bisnis:window.NestBusiness.view, keuangan:window.NestFinance.view, laporan: reportsPage, pengaturan: settingsPage,
     clarra: () => window.NestCloud?.clarraView() || heading('Clarra', 'Memuat asisten…')
   };
   main.innerHTML = pageViews[page]();
@@ -626,11 +628,11 @@ function taskEditor(task, preset = {}) {
     area('subtasks','Subtugas (satu per baris)',checklistText(item.subtasks),'maxlength="3000"') + checks,
     task?.id, task ? button('Hapus','task-delete',{ cls:'danger push', id:task.id }) : '');
 }
-function projectEditor(project) {
+function projectEditor(project, presetArea = '') {
   const item = project || { name:'', area:'', deadline:'', description:'', links:[], milestones:[] };
-  const areas = [...new Set([...db.settings.areas, item.area].filter(Boolean))];
+  const selectedArea = project ? window.NestBusiness.projectAreaKey(project) : presetArea;
   modal(project ? 'Edit Proyek' : 'Proyek Baru', 'project', input('name','Nama proyek',item.name,'text','required maxlength="90"') +
-    '<div class="split">' + select('area','Area kerja',options([['','Tanpa area'], ...pairs(areas)],item.area)) +
+    '<div class="split">' + select('area','Area kerja',options(window.NestBusiness.choices({ project }),selectedArea)) +
     input('deadline','Tenggat proyek',item.deadline,'date') + '</div>' +
     area('description','Deskripsi',item.description,'maxlength="5000"') +
     area('milestones','Milestone (satu per baris)',checklistText(item.milestones),'maxlength="3000"') +
@@ -669,6 +671,7 @@ function setTaskState(task, status) {
 }
 const submitters = {
   ...window.NestFinance.forms,
+  ...window.NestBusiness.forms,
   task(form, data, id) {
     const previous = find('tasks', id);
     const selected = new Set(data.getAll('checked-sub'));
@@ -691,7 +694,7 @@ const submitters = {
     const links = lines(data.get('links'));
     if (!name) throw new Error('Nama proyek wajib diisi.');
     if (!links.every(validLink)) throw new Error('Masukkan tautan lengkap yang diawali https:// atau http://.');
-    const record = { id:previous?.id || uid(), name, area:data.get('area'), deadline:data.get('deadline'),
+    const record = { id:previous?.id || uid(), name, ...window.NestBusiness.assignment(data.get('area'),previous), deadline:data.get('deadline'),
       description:trim(data.get('description'),5000), links, milestones:updateChecklist(data.get('milestones'),previous?.milestones || []),
       archived:previous?.archived || false };
     if (previous) Object.assign(previous, record);
@@ -736,6 +739,7 @@ const submitters = {
   restore() {
     if (!pendingBackup) throw new Error('Cadangan belum dipilih.');
     if (!pendingBackup.finance && db.finance) pendingBackup.finance = db.finance;
+    if (!pendingBackup.businesses && db.businesses) pendingBackup.businesses = db.businesses;
     db = pendingBackup;
     pendingBackup = null;
     return 'Cadangan dipulihkan.';
@@ -841,6 +845,7 @@ document.querySelector('#backup-input').addEventListener('change', async event =
 });
 const actions = {
   ...window.NestFinance.actions,
+  ...window.NestBusiness.actions,
   menu(id, trigger) {
     if (!mobileViewport.matches) return;
     menuTrigger = trigger;

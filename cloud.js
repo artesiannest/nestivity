@@ -425,7 +425,7 @@
       '<p class="muted">Mode lokal. Isi konfigurasi Supabase untuk mengaktifkan login, sinkronisasi, dan Clarra.</p>');
     const legacy = parse(KEY);
     const hasLegacy = legacy?.version === 1 && ['tasks','projects','notes','stickies','sessions']
-      .some(name => legacy[name]?.length) || legacy?.active || legacy?.finance;
+      .some(name => legacy[name]?.length) || legacy?.active || legacy?.finance || legacy?.businesses?.length;
     return panel('Akun & Sinkronisasi', '<div class="stack"><p id="cloud-account" class="muted"></p>' +
       '<p id="sync-detail" role="status">' + e(syncLabel) + '</p>' +
       '<div id="sync-conflict" class="conflict-box"' + (conflict ? '' : ' hidden') +
@@ -462,7 +462,7 @@
     return [greetings,...messages].map(message => '<div class="clarra-message ' +
       (message.role === 'user' ? 'clarra-user' : 'clarra-assistant') + '">' +
       (message.role === 'assistant' ? portrait : '') +
-      '<div><strong class="small">' + (message.role === 'user' ? 'Kamu' : 'Clarra') + '</strong>' +
+      '<div><strong class="small">' + (message.role === 'user' ? 'Nestiara' : 'Clarra') + '</strong>' +
       '<p>' + e(message.content) + '</p></div></div>').join('') +
       (sending ? '<p class="small muted">Clarra sedang menyiapkan jawaban…</p>' : '') +
       (chatError ? '<div class="clarra-error" role="alert">' + e(chatError) + '</div>' : '');
@@ -473,8 +473,9 @@
     const control = enabled ? '<div class="clarra-quick"><button class="button" type="button" data-cloud="prompt" data-prompt="Apa tugas saya besok?">Tugas besok</button>' +
       '<button class="button" type="button" data-cloud="prompt" data-prompt="Bantu saya susun prioritas dari tugas yang masih terbuka.">Bantu susun prioritas</button></div>' +
       '<form id="clarra-chat"><label><span class="sr-only">Pesan untuk Clarra</span>' +
-      '<textarea name="question" rows="2" maxlength="1600" placeholder="Tanya ke Clarra…" required>' + '\n' + e(chatDraft) +
+      '<textarea name="question" rows="2" maxlength="1600" enterkeyhint="send" placeholder="Tanya ke Clarra…" required>' + '\n' + e(chatDraft) +
       '</textarea></label><button type="submit" class="button primary"' + (sending ? ' disabled' : '') + '>Kirim</button></form>' +
+      '<p class="muted small">Enter untuk kirim · Shift + Enter untuk baris baru.</p>' +
       '<p class="muted small">Pertanyaan, percakapan ini, dan ringkasan tugas terbuka diproses oleh Groq.</p>'
       : '<p class="muted small">Hubungkan Supabase dan Groq untuk mulai mengobrol.</p>';
     return '<div class="clarra-hero"><div><h1>Clarra</h1><p>Asisten AI untuk jadwal, prioritas, dan pengingat tugas.</p></div>' +
@@ -540,6 +541,13 @@
   }
   window.NestCloud = { configured, persist, settingsView, clarraView, paintStatus };
   launcher.addEventListener('click', () => { location.hash = 'clarra'; });
+
+  document.addEventListener('keydown', event => {
+    if (!event.target.matches('#clarra-chat textarea') || event.key !== 'Enter' ||
+        event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!event.repeat && !sending && event.target.value.trim()) event.target.form.requestSubmit();
+  });
 
   document.addEventListener('submit', async event => {
     const form = event.target;
@@ -608,6 +616,7 @@
           if (!window.confirm('Impor data lama untuk menggantikan data akun Nestivity yang sedang aktif?')) break;
           if (revision || dirty) exportBackup();
           if (!data.finance && db.finance) data.finance = db.finance;
+          if (!data.businesses && db.businesses) data.businesses = db.businesses;
           db = data;
           commit('Data versi lokal diimpor.');
         } catch { notify('Data versi lokal tidak dapat dibaca.'); }

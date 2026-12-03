@@ -112,3 +112,18 @@
   .finance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
   .finance-summary .stat:first-child{grid-column:1/-1}
 }
+
+/* Lini Bisnis */
+.business-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:15px}
+.business-card{display:flex;flex-direction:column;gap:12px;min-height:192px}
+.business-card-top,.business-card-meta,.business-card-actions,.business-form-intro{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.business-card-top,.business-card-meta{justify-content:space-between}
+.business-card h2,.business-card p,.business-card .chip{overflow-wrap:anywhere;min-width:0}
+.business-card .chip{max-width:calc(100% - 56px)}
+.business-card-meta{margin-top:auto;padding-top:5px}
+.business-card-actions{padding-top:10px;border-top:1px solid var(--line)}
+.business-icon{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--accent);background:var(--soft);border-radius:13px}
+.business-form-intro{flex-wrap:nowrap;border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:10px 12px;margin-bottom:2px}
+.business-form-intro p,.business-link-field p{margin-top:4px}
+.business-tabs{margin-bottom:15px}
+.business-card-actions a{white-space:normal;text-align:center}
