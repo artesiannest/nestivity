@@ -30,6 +30,11 @@
   let sending = false;
   let chatError = '';
   let chatDraft = '';
+  let breakdown = newBreakdown();
+
+  function newBreakdown() {
+    return { projectId:null, focus:'', tasks:[], busy:false, ready:false, error:'', added:0 };
+  }
 
   const parse = name => {
     try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
@@ -346,20 +351,29 @@
     }
   }
 
-  function showLogin(message = '', checking = false) {
+  function showLogin(message = '') {
     closeMenu({ restoreFocus:false });
     document.body.classList.add('cloud-locked');
     authScreen.hidden = false;
     authScreen.innerHTML = '<div class="auth-card"><img src="./assets/logo.png" alt="" width="58" height="58">' +
       '<h1>Nestivity</h1><p class="muted">Masuk ke ruang kerja pribadimu.</p>' +
-      (checking ? '<p role="status">Memeriksa sesi…</p>' :
-        '<form id="cloud-login" class="form-grid"><label>Email<input type="email" name="email" autocomplete="username" required></label>' +
-        '<label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>' +
-        '<button class="button primary" type="submit">Masuk</button><p id="auth-result" class="auth-result" role="status">' +
-        e(message) + '</p></form>') + '</div>';
+      '<form id="cloud-login" class="form-grid"><label>Email<input type="email" name="email" autocomplete="username" required></label>' +
+      '<label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>' +
+      '<button class="button primary" type="submit">Masuk</button><p id="auth-result" class="auth-result" role="status">' +
+      e(message) + '</p></form></div>';
+    window.NestPWA.hideLoading();
   }
 
   async function enter(user, offline = false) {
+    window.NestPWA.showLoading('Membuka ruang kerja…');
+    try {
+      await openWorkspace(user, offline);
+    } finally {
+      window.NestPWA.hideLoading();
+    }
+  }
+
+  async function openWorkspace(user, offline) {
     generation += 1;
     account = user;
     revision = 0;
@@ -369,6 +383,7 @@
     messages = [];
     chatError = '';
     chatDraft = '';
+    breakdown = newBreakdown();
     pushEnabled = null;
     pushBusy = false;
     db = initial();
@@ -409,6 +424,7 @@
     dirty = false;
     messages = [];
     chatDraft = '';
+    breakdown = newBreakdown();
     sending = false;
     db = initial();
     if (dialog.open) dialog.close();
@@ -463,10 +479,113 @@
       (message.role === 'user' ? 'clarra-user' : 'clarra-assistant') + '">' +
       (message.role === 'assistant' ? portrait : '') +
       '<div><strong class="small">' + (message.role === 'user' ? 'Nestiara' : 'Clarra') + '</strong>' +
-      '<p>' + e(message.content) + '</p></div></div>').join('') +
+      (message.role === 'assistant' ? '<div class="clarra-answer">' + window.NestClarraFormat.render(message.content,e) + '</div>' :
+        '<p>' + e(message.content) + '</p>') + '</div></div>').join('') +
       (sending ? '<p class="small muted">Clarra sedang menyiapkan jawaban…</p>' : '') +
       (chatError ? '<div class="clarra-error" role="alert">' + e(chatError) + '</div>' : '');
   }
+  const breakdownTitle = value => value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+
+  function breakdownPanel(enabled) {
+    const activeProjects = openProjects();
+    const shortcut = activeProjects.find(project => project.id === route()[1]);
+    const selected = breakdown.projectId ?? shortcut?.id ?? '';
+    const status = breakdown.error ? '<p class="clarra-error" role="alert">' + e(breakdown.error) + '</p>' :
+      breakdown.added ? '<p class="small muted" role="status">' + breakdown.added + ' tugas ditambahkan ke proyek.</p>' :
+      breakdown.ready && !breakdown.tasks.length ? '<p class="small muted" role="status">Belum ada saran tugas baru. Coba tambahkan fokus yang lebih spesifik.</p>' : '';
+    const controls = !enabled ? '<p class="muted">Masuk dengan akun Supabase untuk membuat breakdown.</p>' : !activeProjects.length
+      ? '<p class="muted">Daftarkan proyek terlebih dahulu.</p><a href="#proyek" class="button secondary">Buka Proyek</a>'
+      : '<form id="clarra-breakdown" class="stack"><fieldset' + (breakdown.busy ? ' disabled' : '') + '>' +
+      '<label>Proyek<select name="projectId" required>' + options([['','Pilih proyek'], ...activeProjects.map(project =>
+        [project.id,project.name + (project.deadline ? ' · ' + dayLabel(project.deadline) : '')])],selected) + '</select></label>' +
+      area('focus','Fokus tambahan (opsional)',breakdown.focus,'rows="2" maxlength="750" placeholder="Misalnya: dahulukan persiapan konten dan jadwal publikasi"') +
+      '<button type="submit" class="button primary">' + (breakdown.busy ? 'Clarra sedang menyusun…' : 'Buat Breakdown') +
+      '</button></fieldset></form>';
+    const review = breakdown.tasks.length ? '<form id="clarra-add-tasks" class="stack">' +
+      '<p class="small muted">Centang tugas yang ingin dimasukkan ke proyek.</p><ol class="clarra-breakdown-list">' +
+      breakdown.tasks.map((task,index) => '<li><label><input type="checkbox" name="task" value="' + index + '"' +
+        (task.selected ? ' checked' : '') + '><span><strong>' + e(task.title) + '</strong>' +
+        (task.description ? '<span>' + e(task.description) + '</span>' : '') +
+        '<small>' + e([task.priority,task.scheduled && 'Kerjakan ' + dayLabel(task.scheduled),
+          task.deadline && 'Tenggat ' + dayLabel(task.deadline)].filter(Boolean).join(' · ')) + '</small></span></label></li>').join('') +
+      '</ol><button type="submit" class="button primary"' + (breakdown.busy ? ' disabled' : '') + '>Tambahkan Tugas Terpilih</button></form>' : '';
+    const link = breakdown.added ? '<a href="#proyek/' + e(breakdown.projectId) + '" class="button secondary">Lihat Board Proyek</a>' : '';
+    return panel('Breakdown Proyek', '<div class="clarra-breakdown-content">' + controls + status + review + link + '</div>', '', 'clarra-breakdown-panel','check');
+  }
+
+  function refreshBreakdown() {
+    if (route()[0] !== 'clarra') return;
+    const current = document.querySelector('#clarra-breakdown-panel');
+    if (current) current.outerHTML = breakdownPanel(configured && account);
+  }
+
+  async function planBreakdown(form) {
+    if (!account || breakdown.busy) return;
+    const fields = new FormData(form);
+    const projectId = String(fields.get('projectId') || '');
+    const focus = trim(fields.get('focus'),750);
+    const stamp = generation;
+    const currentPlan = { ...newBreakdown(), projectId, focus, busy:true };
+    breakdown = currentPlan;
+    const isCurrent = () => stamp === generation && breakdown === currentPlan;
+    refreshBreakdown();
+    try {
+      if (!navigator.onLine) throw new Error('Sambungkan internet untuk membuat breakdown.');
+      if (conflict || (pendingSave() && !await flush())) {
+        throw new Error('Sinkronkan proyek terlebih dahulu sebelum membuat breakdown.');
+      }
+      if (!isCurrent()) return;
+      const result = await authenticated('/functions/v1/clarra-chat', { method:'POST',
+        body:{ mode:'breakdown', projectId, focus } });
+      if (!isCurrent()) return;
+      if (result.projectId !== projectId || !Array.isArray(result.tasks)) {
+        throw new Error('Breakdown belum tersedia. Pastikan Edge Function Clarra sudah diperbarui.');
+      }
+      breakdown.tasks = result.tasks.slice(0,10).filter(task => typeof task?.title === 'string' && task.title.trim())
+        .map(task => ({ ...task, selected:true }));
+      breakdown.ready = true;
+    } catch (error) {
+      if (isCurrent()) breakdown.error = error.message || 'Breakdown gagal dibuat.';
+    } finally {
+      if (isCurrent()) { breakdown.busy = false; refreshBreakdown(); }
+    }
+  }
+
+  function addBreakdownTasks() {
+    if (!account || breakdown.busy) return;
+    const project = openProjects().find(item => item.id === breakdown.projectId);
+    const picked = breakdown.tasks.filter(task => task.selected);
+    if (!project || !picked.length || conflict) {
+      breakdown.error = !project ? 'Proyek tidak tersedia atau sudah diarsipkan.' :
+        conflict ? 'Selesaikan konflik sinkronisasi sebelum menambahkan tugas.' : 'Pilih minimal satu tugas.';
+      refreshBreakdown();
+      return;
+    }
+    const titles = new Set(projectTasks(project.id).map(task => breakdownTitle(task.title)));
+    const today = dateKey();
+    const validDate = (value, limit) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      value >= today && (!limit || value <= limit) && Number.isFinite(+fromKey(value)) && dateKey(fromKey(value)) === value ? value : '';
+    const added = [];
+    for (const candidate of picked) {
+      const title = trim(candidate.title,120);
+      const key = breakdownTitle(title);
+      if (!title || titles.has(key)) continue;
+      titles.add(key);
+      const deadline = validDate(candidate.deadline,project.deadline);
+      added.push({ id:uid(),title,project:project.id,status:states[0],completed:null,subtasks:[],
+        priority:priorities.includes(candidate.priority) ? candidate.priority : priorities[0],
+        description:trim(candidate.description,500), deadline,
+        scheduled:validDate(candidate.scheduled,deadline || project.deadline) });
+    }
+    breakdown.added += added.length;
+    breakdown.tasks = breakdown.tasks.filter(task => !titles.has(breakdownTitle(task.title)));
+    breakdown.error = added.length ? '' : 'Tugas terpilih sudah ada di proyek.';
+    if (!added.length) { refreshBreakdown(); return; }
+    db.tasks.push(...added);
+    commit(added.length + ' tugas ditambahkan.');
+    void flush();
+  }
+
   function clarraView() {
     const settings = db.settings.reminder || reminders;
     const enabled = configured && account;
@@ -482,7 +601,7 @@
       '<img src="./assets/clarra.webp" alt="Karakter Clarra"></div><div class="clarra-grid">' +
       panel('Chat dengan Clarra', '<div id="clarra-thread" role="log" aria-live="polite">' + messageView() +
         '</div>' + control, messages.length && !sending ? '<button class="button subtle" data-cloud="clear-chat">Bersihkan chat</button>' : '', '', 'note') +
-      '<div class="stack">' +
+      '<div class="stack">' + breakdownPanel(enabled) +
       panel('Pengingat Clarra', '<div class="form-grid"><p class="small muted">Clarra memeriksa jadwal dan tenggat mulai pukul 08.00 zona pilihanmu.</p>' +
         '<div class="split">' + select('reminder-days','Rentang pengingat',options([['1','Besok'],['3','3 hari ke depan'],['7','7 hari ke depan']],String(settings.days))) +
         select('reminder-zone','Zona waktu',options(zones,settings.timezone)) +
@@ -495,12 +614,15 @@
         '</p></div>', '', '', 'clock') + panel('Tugas Mendatang', upcomingView(), '', '', 'calendar') + '</div></div>';
   }
 
-  function updateChat({ focus = false } = {}) {
+  function updateChat({ focus = false, revealAnswer = false } = {}) {
     if (route()[0] !== 'clarra') return;
     render();
     const thread = document.querySelector('#clarra-thread');
-    if (thread) thread.scrollTop = thread.scrollHeight;
-    if (focus) document.querySelector('#clarra-chat textarea')?.focus();
+    if (thread) {
+      const reply = revealAnswer ? thread.lastElementChild : null;
+      thread.scrollTop = reply?.offsetHeight > thread.clientHeight ? reply.offsetTop : thread.scrollHeight;
+    }
+    if (focus) document.querySelector('#clarra-chat textarea')?.focus({ preventScroll:true });
   }
   async function send(question) {
     question = question.trim();
@@ -535,7 +657,7 @@
     } finally {
       if (stamp === generation) {
         sending = false;
-        updateChat({ focus:true });
+        updateChat({ focus:true, revealAnswer:!chatError });
       }
     }
   }
@@ -551,7 +673,11 @@
 
   document.addEventListener('submit', async event => {
     const form = event.target;
-    if (form.id === 'clarra-chat') {
+    if (form.id === 'clarra-breakdown' || form.id === 'clarra-add-tasks') {
+      event.preventDefault();
+      if (form.id === 'clarra-breakdown') void planBreakdown(form);
+      else void addBreakdownTasks();
+    } else if (form.id === 'clarra-chat') {
       event.preventDefault();
       void send(String(new FormData(form).get('question') || ''));
     } else if (form.id === 'cloud-login') {
@@ -577,9 +703,23 @@
 
   document.addEventListener('input', event => {
     if (event.target.matches('#clarra-chat textarea')) chatDraft = event.target.value;
+    if (event.target.matches('#clarra-breakdown [name="focus"]')) breakdown.focus = event.target.value;
   });
   document.addEventListener('change', event => {
     const control = event.target;
+    if (control.matches('#clarra-breakdown [name="projectId"]')) {
+      breakdown = { ...newBreakdown(), projectId:control.value, focus:breakdown.focus };
+      const selected = control.value;
+      refreshBreakdown();
+      const field = document.querySelector('#clarra-breakdown [name="projectId"]');
+      if (field) { field.value = selected; field.focus({ preventScroll:true }); }
+      return;
+    }
+    if (control.matches('#clarra-add-tasks [name="task"]')) {
+      const task = breakdown.tasks[Number(control.value)];
+      if (task) task.selected = control.checked;
+      return;
+    }
     if (!['reminder-days','reminder-zone'].includes(control.name)) return;
     const settings = { ...(db.settings.reminder || reminders) };
     if (control.name === 'reminder-days') settings.days = Number(control.value);
@@ -636,9 +776,18 @@
     void pull();
     if (account) void checkPush();
   });
-  window.addEventListener('hashchange', () => { if (route()[0] === 'clarra') paintPush(); });
+  window.addEventListener('hashchange', () => {
+    const [page,id] = route();
+    if (page !== 'clarra') return;
+    if (id && id !== breakdown.projectId) {
+      breakdown = { ...newBreakdown(), projectId:id };
+      refreshBreakdown();
+    }
+    paintPush();
+  });
   if (configured) {
-    showLogin('',true);
+    document.body.classList.add('cloud-locked');
+    window.NestPWA.showLoading('Memeriksa sesi…');
     setInterval(() => { if (document.visibilityState === 'visible') void pull(); }, 25000);
     (async () => {
       session = parse(authKey);
@@ -664,5 +813,6 @@
     })();
   } else {
     render();
+    window.NestPWA.hideLoading();
   }
 })();

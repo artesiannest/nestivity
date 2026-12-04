@@ -8,17 +8,27 @@
   <title>Nestivity — Ruang Kerja Pribadi</title>
   <link rel="icon" href="./assets/logo.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="preload" href="./assets/nestiara-treadmill-sprites.webp" as="image" type="image/webp">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./cloud.css?v=6">
-  <script defer src="./config.js?v=6"></script>
-  <script defer src="./pwa.js?v=6"></script>
-  <script defer src="./finance.js?v=6"></script>
-  <script defer src="./business.js?v=6"></script>
-  <script defer src="./app.js?v=6"></script>
-  <script defer src="./cloud.js?v=6"></script>
+  <link rel="stylesheet" href="./cloud.css?v=9">
+  <script defer src="./config.js?v=9"></script>
+  <script defer src="./pwa.js?v=9"></script>
+  <script defer src="./finance.js?v=9"></script>
+  <script defer src="./business.js?v=9"></script>
+  <script defer src="./app.js?v=9"></script>
+  <script defer src="./clarra-format.js?v=9"></script>
+  <script defer src="./cloud.js?v=9"></script>
 </head>
-<body>
+<body class="app-booting">
+  <div class="app-loading" id="app-loading" role="status" aria-live="polite">
+    <div class="app-loading-content">
+      <div class="treadmill-sprite" aria-hidden="true"></div>
+      <strong class="app-loading-brand">Nestivity</strong>
+      <p id="app-loading-message">Memuat Nestivity…</p>
+      <a class="button secondary" id="app-loading-retry" href="./" hidden>Muat ulang</a>
+    </div>
+  </div>
   <a class="skip" href="#main">Ke konten utama</a>
   <aside class="sidebar" id="sidebar" aria-label="Navigasi utama"></aside>
   <button type="button" class="backdrop" id="menu-backdrop" data-act="menu-close" aria-hidden="true" tabindex="-1" hidden></button>
@@ -34,6 +44,9 @@
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <input id="backup-input" type="file" accept=".json,application/json" hidden>
-  <noscript>Aktifkan JavaScript untuk menggunakan Nestivity.</noscript>
+  <noscript>
+    <style>#app-loading{display:none}</style>
+    Aktifkan JavaScript untuk menggunakan Nestivity.
+  </noscript>
 </body>
 </html>

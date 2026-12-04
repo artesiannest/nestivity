@@ -5,6 +5,26 @@
   const canRegister = window.isSecureContext && 'serviceWorker' in navigator;
   let promptEvent = null;
   let installedThisVisit = false;
+  const loader = document.querySelector('#app-loading');
+  const loadingMessage = document.querySelector('#app-loading-message');
+
+  function showLoading(message) {
+    loadingMessage.textContent = message;
+    loader.hidden = false;
+    document.body.classList.add('app-booting');
+  }
+
+  function hideLoading() {
+    loader.hidden = true;
+    document.body.classList.remove('app-booting');
+  }
+
+  window.addEventListener('load', () => {
+    if (window.NestCloud || loader.hidden) return;
+    loadingMessage.textContent = 'Nestivity belum bisa dimuat.';
+    loader.classList.add('app-loading-error');
+    document.querySelector('#app-loading-retry').hidden = false;
+  });
   const registration = canRegister
     ? navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).catch(() => null)
     : Promise.resolve(null);
@@ -46,7 +66,7 @@
   });
 
   window.NestPWA = {
-    registration, paintInstall,
+    registration, paintInstall, showLoading, hideLoading,
     installView: () => '<div class="stack"><p id="pwa-instructions" class="muted"></p>' +
       '<button type="button" id="pwa-install" class="button primary" hidden>Pasang Nestivity</button></div>'
   };

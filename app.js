@@ -437,7 +437,9 @@ function projectDetail(project) {
   return '<a href="#proyek" class="button subtle">Semua Proyek</a>' + heading(project.name,
     [window.NestBusiness.projectAreaName(project), project.deadline && 'Tenggat ' + dayLabel(project.deadline), project.archived && 'Diarsipkan'].filter(Boolean).join(' · '),
     '<div class="toolbar">' + button('Edit Proyek', 'project', { id: project.id, cls:'secondary' }) +
-    (project.archived ? '' : button('Tugas Baru', 'task-new', { id: project.id, cls:'primary', glyph:'plus' })) + '</div>') + tabBar + content;
+    (project.archived ? '' : (window.NestCloud?.configured ?
+      '<a class="button secondary" href="#clarra/' + e(project.id) + '">Breakdown dengan Clarra</a>' : '') +
+      button('Tugas Baru', 'task-new', { id: project.id, cls:'primary', glyph:'plus' })) + '</div>') + tabBar + content;
 }
 function agenda(key) {
   const events = [];

@@ -16,7 +16,19 @@ RLS memisahkan data per akun. Simpan service role key, kunci Groq, VAPID private
 2. Dari root paket, setelah menghubungkan CLI dengan proyek yang sama, jalankan `supabase functions deploy clarra-chat`.
 3. Setelah situs diunggah, login dan buka **Clarra**. Coba tanya *Apa tugas saya besok?*
 
-Groq menerima pertanyaan, beberapa pesan chat terakhir, dan ringkasan judul proyek serta tugas terbuka akun aktif. Isi Sticky Notes dan catatan panjang tidak dikirim. Chat disimpan dalam memori halaman. Clarra bisa menjawab pertanyaan tetapi tidak mengubah data.
+Groq menerima pertanyaan, beberapa pesan chat terakhir, dan ringkasan judul proyek serta tugas terbuka akun aktif. Isi Sticky Notes dan catatan panjang tidak dikirim. Chat disimpan dalam memori halaman. Clarra bisa menjawab pertanyaan lewat chat. Dari panel Breakdown Proyek, Clarra menyusun saran dan kamu memilih tugas yang akan disimpan.
+
+### Breakdown proyek dengan Clarra
+
+Buka proyek aktif, lalu pilih **Breakdown dengan Clarra**. Beri fokus tambahan bila perlu dan klik **Buat Breakdown**. Centang saran yang kamu inginkan, klik **Tambahkan Tugas Terpilih**, lalu buka Board Proyek. Tugas baru masuk ke **Akan Dikerjakan**. Clarra menggunakan nama, deskripsi, milestone, tenggat dan daftar tugas proyek yang dipilih. Tanggal disarankan bila proyek mempunyai tenggat yang masih berlaku.
+
+Untuk pembaruan dari versi sebelumnya, unggah frontend dan pertahankan `config.js`. Deploy ulang `clarra-chat` dari folder hasil ekstrak. Contoh untuk CLI Supabase dengan opsi `--remote`:
+
+```bat
+npx supabase functions deploy clarra-chat --remote=PROJECT_REF --use-api
+```
+
+Pembaruan breakdown memakai data proyek dan tugas yang sudah tersedia di Supabase. Skema database yang sudah terpasang tidak membutuhkan migrasi tambahan.
 
 ## 3. Notifikasi Web Push
 
@@ -39,11 +51,12 @@ Ringkasan dikirim sekali sehari per perangkat, mulai pukul 08.00 hingga sebelum 
 
 ## 4. GitHub Pages
 
-Unggah `index.html`, `app.js`, `cloud.js`, `finance.js`, `business.js`, `pwa.js`, `styles.css`, `cloud.css`, `config.js`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, dan folder `assets/` ke root repository. Folder `supabase/` dan `setup/` digunakan saat menyiapkan backend.
+Unggah `index.html`, `app.js`, `cloud.js`, `clarra-format.js`, `finance.js`, `business.js`, `pwa.js`, `styles.css`, `cloud.css`, `config.js`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, dan folder `assets/` ke root repository. Folder `supabase/` dan `setup/` digunakan saat menyiapkan backend.
 
 Di **Settings → Pages → Deploy from a branch**, pilih `main` dan `/(root)`. Frontend berjalan tanpa proses build dengan jalur aset relatif.
 
 ## Pasang di HP dan gunakan offline
+Nestivity memakai animasi treadmill Nestiara saat memeriksa sesi dan membuka ruang kerja. Animasi berhenti saat aplikasi siap, serta tampil sebagai gambar diam jika pengurangan gerakan diaktifkan.
 
 - Buka situs GitHub Pages melalui HTTPS. Di **Pengaturan → Pasang Aplikasi**, gunakan tombol **Pasang Nestivity** bila tersedia. Di Chrome/Edge Android, pilihan pemasangan juga tersedia pada menu browser. Di Safari iPhone, buka **Bagikan → Tambahkan ke Layar Utama**.
 - Setelah kunjungan online pertama selesai, PWA menyimpan tampilan dan aset agar bisa dibuka kembali saat offline. Dalam mode Supabase, login dan buka workspace secara online terlebih dahulu. Saat koneksi terputus, sesi yang masih berlaku dapat membuka salinan lokal workspace. Perubahan dikirim ke Supabase saat koneksi kembali. Login baru dan chat Clarra memerlukan internet.

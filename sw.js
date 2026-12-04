@@ -2,15 +2,15 @@
 
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'nestivity-shell:' + scope.pathname + ':';
-const cacheName = cachePrefix + '6';
+const cacheName = cachePrefix + '9';
 const local = path => new URL(path, scope).href;
 const index = local('index.html');
-const configuration = local('config.js?v=6');
+const configuration = local('config.js?v=9');
 const assets = new Set([
-  'index.html', 'manifest.webmanifest', 'styles.css?v=6', 'cloud.css?v=6',
-  'config.js?v=6', 'pwa.js?v=6', 'finance.js?v=6', 'business.js?v=6', 'app.js?v=6', 'cloud.js?v=6',
+  'index.html', 'manifest.webmanifest', 'styles.css?v=9', 'cloud.css?v=9',
+  'config.js?v=9', 'pwa.js?v=9', 'finance.js?v=9', 'business.js?v=9', 'app.js?v=9', 'clarra-format.js?v=9', 'cloud.js?v=9',
   'assets/logo.png', 'assets/nestiara-character.webp', 'assets/clarra.webp',
-  'assets/icon-192.png', 'assets/icon-512.png'
+  'assets/icon-192.png', 'assets/icon-512.png', 'assets/nestiara-treadmill-sprites.webp'
 ].map(local));
 
 self.addEventListener('install', event => {
