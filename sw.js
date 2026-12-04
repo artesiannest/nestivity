@@ -2,13 +2,13 @@
 
 const scope = new URL(self.registration.scope);
 const cachePrefix = 'nestivity-shell:' + scope.pathname + ':';
-const cacheName = cachePrefix + '9';
+const cacheName = cachePrefix + '10';
 const local = path => new URL(path, scope).href;
 const index = local('index.html');
-const configuration = local('config.js?v=9');
+const configuration = local('config.js?v=10');
 const assets = new Set([
-  'index.html', 'manifest.webmanifest', 'styles.css?v=9', 'cloud.css?v=9',
-  'config.js?v=9', 'pwa.js?v=9', 'finance.js?v=9', 'business.js?v=9', 'app.js?v=9', 'clarra-format.js?v=9', 'cloud.js?v=9',
+  'index.html', 'manifest.webmanifest', 'styles.css?v=10', 'cloud.css?v=10',
+  'config.js?v=10', 'pwa.js?v=10', 'finance.js?v=10', 'business.js?v=10', 'app.js?v=10', 'clarra-format.js?v=10', 'cloud.js?v=10',
   'assets/logo.png', 'assets/nestiara-character.webp', 'assets/clarra.webp',
   'assets/icon-192.png', 'assets/icon-512.png', 'assets/nestiara-treadmill-sprites.webp'
 ].map(local));

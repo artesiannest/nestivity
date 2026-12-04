@@ -58,3 +58,8 @@ body.cloud-locked :is(.shell,.sidebar,.skip,#mobile-nav,#clarra-launch){display:
 .clarra-breakdown-list input{margin-top:3px;accent-color:var(--accent)}
 .clarra-breakdown-list label>span{display:grid;gap:3px;overflow-wrap:anywhere}
 .clarra-breakdown-list small,.clarra-breakdown-list label>span>span{color:var(--muted);font-weight:400}
+
+.clarra-project-picker{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px;border-radius:12px;background:var(--bg)}
+.clarra-project-picker label{flex:1 1 180px}
+.clarra-review-link{margin-top:10px;white-space:normal;text-align:left}
+#clarra-add-tasks{scroll-margin-top:12px}

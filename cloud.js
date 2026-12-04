@@ -30,6 +30,7 @@
   let sending = false;
   let chatError = '';
   let chatDraft = '';
+  let pendingBreakdown = null;
   let breakdown = newBreakdown();
 
   function newBreakdown() {
@@ -384,6 +385,7 @@
     chatError = '';
     chatDraft = '';
     breakdown = newBreakdown();
+    pendingBreakdown = null;
     pushEnabled = null;
     pushBusy = false;
     db = initial();
@@ -425,6 +427,7 @@
     messages = [];
     chatDraft = '';
     breakdown = newBreakdown();
+    pendingBreakdown = null;
     sending = false;
     db = initial();
     if (dialog.open) dialog.close();
@@ -480,7 +483,9 @@
       (message.role === 'assistant' ? portrait : '') +
       '<div><strong class="small">' + (message.role === 'user' ? 'Nestiara' : 'Clarra') + '</strong>' +
       (message.role === 'assistant' ? '<div class="clarra-answer">' + window.NestClarraFormat.render(message.content,e) + '</div>' :
-        '<p>' + e(message.content) + '</p>') + '</div></div>').join('') +
+        '<p>' + e(message.content) + '</p>') +
+      (message.review === breakdown && breakdown.tasks.length ? '<button type="button" class="button secondary clarra-review-link" data-cloud="show-breakdown">Lihat Rancangan Tugas</button>' : '') +
+      '</div></div>').join('') +
       (sending ? '<p class="small muted">Clarra sedang menyiapkan jawaban…</p>' : '') +
       (chatError ? '<div class="clarra-error" role="alert">' + e(chatError) + '</div>' : '');
   }
@@ -519,11 +524,9 @@
     if (current) current.outerHTML = breakdownPanel(configured && account);
   }
 
-  async function planBreakdown(form) {
-    if (!account || breakdown.busy) return;
-    const fields = new FormData(form);
-    const projectId = String(fields.get('projectId') || '');
-    const focus = trim(fields.get('focus'),750);
+  async function planBreakdown(projectId, focus) {
+    if (!account || breakdown.busy) return null;
+    focus = trim(focus,750);
     const stamp = generation;
     const currentPlan = { ...newBreakdown(), projectId, focus, busy:true };
     breakdown = currentPlan;
@@ -549,6 +552,7 @@
     } finally {
       if (isCurrent()) { breakdown.busy = false; refreshBreakdown(); }
     }
+    return isCurrent() ? currentPlan : null;
   }
 
   function addBreakdownTasks() {
@@ -586,6 +590,77 @@
     void flush();
   }
 
+  function chatProjectPicker() {
+    if (!pendingBreakdown || !openProjects().length) return '';
+    return '<form class="clarra-project-picker" id="clarra-chat-project">' +
+      '<label>Pilih proyek untuk breakdown<select name="projectId" required>' +
+      options([['','Pilih proyek'],...openProjects().map(project => [project.id,project.name])],'') +
+      '</select></label><button type="submit" class="button primary">Buat Breakdown</button>' +
+      '<button type="button" class="button subtle" data-cloud="cancel-project-picker">Batal</button></form>';
+  }
+
+  const normalizeProjectText = value => value.normalize('NFKC').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+  function chatBreakdownIntent(question) {
+    const text = normalizeProjectText(question);
+    const projects = openProjects();
+    const exact = projects.filter(project => normalizeProjectText(project.name) === text);
+    if (pendingBreakdown && exact.length === 1) return { focus:pendingBreakdown, project:exact[0] };
+    const action = /\b(?:buat(?:kan)?|bikin(?:kan)?|susun(?:kan)?|pecah(?:kan)?|uraikan|rincikan|tambahkan|generate|create)\b/.test(text);
+    const breakdownWord = /\b(?:break\s?down(?:nya)?|rincian tugas(?:nya)?|list tasks?(?:nya)?|daftar (?:tugas|tasks?)(?:nya)?)\b/.test(text);
+    const taskWord = /\b(?:(?:tasks?|tugas)(?:nya)?|to do(?: list)?)\b/.test(text);
+    if (!action && !/^(?:(?:tolong|bantu|bisa)\s+)*(?:break\s?down|list tasks?|rincian tugas)(?:nya)?\b/.test(text)) return null;
+    if (!breakdownWord && !(taskWord && /\b(?:buat(?:kan)?|bikin(?:kan)?|pecah(?:kan)?|uraikan|rincikan|tambahkan|generate|create)\b/.test(text))) return null;
+    const padded = ' ' + text + ' ';
+    const matches = projects.flatMap(project => {
+      const name = normalizeProjectText(project.name);
+      const phrase = ' ' + name + ' ';
+      if (!name) return [];
+      const spans = [];
+      let from = 0;
+      for (let start; (start = padded.indexOf(phrase,from)) !== -1; from = start + 1) {
+        spans.push([start,start + phrase.length]);
+      }
+      return spans.length ? [{ project, spans }] : [];
+    });
+    const standalone = matches.filter(match => match.spans.some(([start,end]) => !matches.some(other =>
+      other !== match && other.spans.some(([a,b]) => a <= start && b >= end && (a < start || b > end)))));
+    let project = standalone.length === 1 ? standalone[0].project : null;
+    if (!standalone.length && /\bproyek (?:ini|tersebut)\b/.test(text)) {
+      project = projects.find(item => item.id === route()[1]) || null;
+    }
+    return { focus:question, project };
+  }
+
+  async function generateFromChat(project, focus) {
+    const stamp = generation;
+    pendingBreakdown = null;
+    chatError = '';
+    sending = true;
+    updateChat();
+    try {
+      const plan = await planBreakdown(project.id,focus);
+      if (stamp !== generation) return;
+      if (!plan) {
+        messages.push({ role:'assistant', content:'Ada breakdown lain yang sedang diproses. Coba lagi setelah proses selesai.' });
+      } else if (plan.error) {
+        messages.push({ role:'assistant', content:plan.error });
+      } else if (plan.tasks.length) {
+        messages.push({ role:'assistant', content:'Aku sudah menyiapkan ' + plan.tasks.length +
+          ' saran tugas untuk ' + project.name + '. Buka rancangan, lalu pilih tugas yang ingin dimasukkan ke board.', review:plan });
+      } else {
+        messages.push({ role:'assistant', content:'Belum ada saran tugas baru untuk ' + project.name +
+          '. Kamu bisa mencoba lagi dengan fokus yang lebih spesifik.' });
+      }
+    } finally {
+      if (stamp === generation) {
+        sending = false;
+        updateChat({ revealAnswer:true });
+      }
+    }
+  }
+
   function clarraView() {
     const settings = db.settings.reminder || reminders;
     const enabled = configured && account;
@@ -600,7 +675,7 @@
     return '<div class="clarra-hero"><div><h1>Clarra</h1><p>Asisten AI untuk jadwal, prioritas, dan pengingat tugas.</p></div>' +
       '<img src="./assets/clarra.webp" alt="Karakter Clarra"></div><div class="clarra-grid">' +
       panel('Chat dengan Clarra', '<div id="clarra-thread" role="log" aria-live="polite">' + messageView() +
-        '</div>' + control, messages.length && !sending ? '<button class="button subtle" data-cloud="clear-chat">Bersihkan chat</button>' : '', '', 'note') +
+        '</div>' + chatProjectPicker() + control, messages.length && !sending ? '<button class="button subtle" data-cloud="clear-chat">Bersihkan chat</button>' : '', '', 'note') +
       '<div class="stack">' + breakdownPanel(enabled) +
       panel('Pengingat Clarra', '<div class="form-grid"><p class="small muted">Clarra memeriksa jadwal dan tenggat mulai pukul 08.00 zona pilihanmu.</p>' +
         '<div class="split">' + select('reminder-days','Rentang pengingat',options([['1','Besok'],['3','3 hari ke depan'],['7','7 hari ke depan']],String(settings.days))) +
@@ -632,8 +707,25 @@
       updateChat();
       return;
     }
+    const request = chatBreakdownIntent(question);
+    if (request) {
+      chatDraft = '';
+      chatError = '';
+      messages.push({ role:'user', content:question });
+      if (request.project) {
+        await generateFromChat(request.project,request.focus);
+      } else {
+        pendingBreakdown = request.focus;
+        messages.push({ role:'assistant', content:openProjects().length ?
+          'Pilih proyek yang ingin aku pecah menjadi tugas. Setelah dipilih, aku akan langsung menyusun rancangannya.' :
+          'Belum ada proyek aktif. Buat atau aktifkan proyek dari menu Proyek, lalu minta aku menyusun breakdown.' });
+        updateChat({ revealAnswer:true });
+        document.querySelector('#clarra-chat-project select')?.focus({ preventScroll:true });
+      }
+      return;
+    }
     const stamp = generation;
-    const history = messages.slice(-8);
+    const history = messages.slice(-8).map(({ role,content }) => ({ role,content }));
     sending = true;
     chatError = '';
     chatDraft = '';
@@ -673,10 +765,17 @@
 
   document.addEventListener('submit', async event => {
     const form = event.target;
-    if (form.id === 'clarra-breakdown' || form.id === 'clarra-add-tasks') {
+    if (form.id === 'clarra-chat-project') {
       event.preventDefault();
-      if (form.id === 'clarra-breakdown') void planBreakdown(form);
-      else void addBreakdownTasks();
+      const id = new FormData(form).get('projectId');
+      const project = openProjects().find(item => item.id === id);
+      if (!sending && project && pendingBreakdown) void generateFromChat(project,pendingBreakdown);
+    } else if (form.id === 'clarra-breakdown' || form.id === 'clarra-add-tasks') {
+      event.preventDefault();
+      if (form.id === 'clarra-breakdown') {
+        const fields = new FormData(form);
+        void planBreakdown(String(fields.get('projectId') || ''), fields.get('focus'));
+      } else addBreakdownTasks();
     } else if (form.id === 'clarra-chat') {
       event.preventDefault();
       void send(String(new FormData(form).get('question') || ''));
@@ -734,7 +833,12 @@
     switch (button.dataset.cloud) {
       case 'push': await togglePush(); break;
       case 'prompt': chatDraft = button.dataset.prompt; updateChat({ focus:true }); break;
-      case 'clear-chat': messages = []; chatError = ''; updateChat(); break;
+      case 'clear-chat': messages = []; pendingBreakdown = null; chatError = ''; updateChat(); break;
+      case 'cancel-project-picker': pendingBreakdown = null; updateChat({ focus:true }); break;
+      case 'show-breakdown':
+        document.querySelector('#clarra-add-tasks')?.scrollIntoView({ block:'start' });
+        document.querySelector('#clarra-add-tasks input')?.focus({ preventScroll:true });
+        break;
       case 'logout': await signOut(); break;
       case 'sync': await pull({ force:true }); break;
       case 'server':

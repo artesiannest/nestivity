@@ -20,6 +20,10 @@ Groq menerima pertanyaan, beberapa pesan chat terakhir, dan ringkasan judul proy
 
 ### Breakdown proyek dengan Clarra
 
+Di kotak chat, ketik **Buatkan breakdown tugas untuk proyek [nama proyek]**. Clarra langsung menyusun rancangan jika nama proyek cocok dengan satu proyek aktif. Jika namanya belum jelas, pilih proyek dari pilihan yang muncul di chat. Klik **Lihat Rancangan Tugas**, centang yang ingin disimpan, lalu klik **Tambahkan Tugas Terpilih**.
+
+Jika Edge Function sudah di-deploy dari paket Breakdown Proyek sebelumnya, pembaruan ini cukup dipasang di GitHub Pages. Pertahankan `config.js` yang sudah terisi.
+
 Buka proyek aktif, lalu pilih **Breakdown dengan Clarra**. Beri fokus tambahan bila perlu dan klik **Buat Breakdown**. Centang saran yang kamu inginkan, klik **Tambahkan Tugas Terpilih**, lalu buka Board Proyek. Tugas baru masuk ke **Akan Dikerjakan**. Clarra menggunakan nama, deskripsi, milestone, tenggat dan daftar tugas proyek yang dipilih. Tanggal disarankan bila proyek mempunyai tenggat yang masih berlaku.
 
 Untuk pembaruan dari versi sebelumnya, unggah frontend dan pertahankan `config.js`. Deploy ulang `clarra-chat` dari folder hasil ekstrak. Contoh untuk CLI Supabase dengan opsi `--remote`:
